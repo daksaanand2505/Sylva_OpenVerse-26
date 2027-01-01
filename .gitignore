@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.vscode/
+.ipynb_checkpoints/
+dataset_08_04_2021/
+*.h5

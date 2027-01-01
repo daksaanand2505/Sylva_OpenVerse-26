@@ -1,0 +1,15 @@
+SYLVA DATASET INSPECTION
+========================================
+Total image files: 0
+
+Image dimensions: Counter()
+
+Image formats: Counter()
+
+Image modes: Counter()
+
+Total image size: 0.00 MB
+
+POSSIBLE IMAGE-MASK PAIRS
+
+SAMPLE IMAGE COLOURS
