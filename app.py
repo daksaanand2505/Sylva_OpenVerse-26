@@ -2,7 +2,7 @@
 import streamlit as st
 import numpy as np
 from PIL import Image
-import matplotlib.pyplot as plt
+from huggingface_hub import hf_hub_download
 from unet_model import build_unet
 
 st.set_page_config(
@@ -17,8 +17,14 @@ st.write("Upload a satellite image to analyse forest cover and deforestation.")
 
 @st.cache_resource
 def load_model():
+    model_path = hf_hub_download(
+        repo_id="daksaanand/sylva-deforestation-model",
+        filename="U6_E_1201-F1_0.7134-IOU_0.6555.h5"
+    )
+
     model = build_unet()
-    model.load_weights("U6_E_1201-F1_0.7134-IOU_0.6555.h5")
+    model.load_weights(model_path)
+
     return model
 
 uploaded_file = st.file_uploader(
@@ -55,12 +61,18 @@ if uploaded_file is not None:
     col1, col2 = st.columns(2)
 
     with col1:
-        st.image(image, caption="Original Satellite Image",
-                 use_container_width=True)
+        st.image(
+            image,
+            caption="Original Satellite Image",
+            use_container_width=True
+        )
 
     with col2:
-        st.image(colored_mask, caption="Sylva Segmentation Map",
-                 use_container_width=True)
+        st.image(
+            colored_mask,
+            caption="Sylva Segmentation Map",
+            use_container_width=True
+        )
 
     st.subheader("Analysis Results")
 
