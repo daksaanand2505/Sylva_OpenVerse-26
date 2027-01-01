@@ -140,6 +140,36 @@ def pil_to_png_bytes(img: Image.Image) -> bytes:
     return buf.getvalue()
 
 
+def get_investigation_flag(deforestation_pct: float) -> dict:
+    """Derive a transparent review flag strictly from predicted deforestation share."""
+    if deforestation_pct >= 20.0:
+        return {
+            "label": "High Priority Review",
+            "rule": ">= 20% predicted clearing",
+            "fg": "#d97a66",
+            "bg": "#1e1311",
+            "border": "#4c2a24",
+            "dot": "#c7543e",
+        }
+    if deforestation_pct >= 5.0:
+        return {
+            "label": "Moderate Review",
+            "rule": "5–19.9% predicted clearing",
+            "fg": "#d4ab6a",
+            "bg": "#1c1812",
+            "border": "#463a25",
+            "dot": "#c99a54",
+        }
+    return {
+        "label": "Routine Monitoring",
+        "rule": "< 5% predicted clearing",
+        "fg": "#7ab896",
+        "bg": "#111a15",
+        "border": "#263d31",
+        "dot": "#5da07c",
+    }
+
+
 def summarize_scene(percentages: list[float]) -> str:
     """Concise, objective summary derived strictly from model-predicted pixel shares."""
     forest, deforest, other = percentages
@@ -782,15 +812,77 @@ def inject_styles(has_image: bool) -> None:
             height: 100%;
         }}
 
+        /* Forest Monitoring Insights */
+        .sylva-insights {{
+            padding: 2px 0 18px 0;
+            margin-bottom: 16px;
+            border-bottom: 1px solid var(--border-subtle);
+        }}
+        .sylva-flag-row {{
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }}
+        .sylva-flag-badge {{
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px;
+            border-radius: 2px;
+            border: 1px solid transparent;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 9.5px;
+            font-weight: 500;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }}
+        .sylva-insights-grid {{
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+            padding: 9px 0;
+            border-top: 1px solid #161b18;
+            border-bottom: 1px solid #161b18;
+        }}
+        .sylva-insights-stat-k {{
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 9.5px;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 3px;
+        }}
+        .sylva-insights-stat-v {{
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+        }}
+        .sylva-insights-note {{
+            font-family: 'Inter', sans-serif;
+            font-size: 11px;
+            line-height: 1.5;
+            color: var(--text-muted);
+            margin-top: 6px;
+        }}
+        .sylva-insights-rule {{
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 9.5px;
+            color: var(--text-muted);
+            letter-spacing: 0.04em;
+        }}
+
         /* Summary Prose */
         .sylva-summary {{
             font-family: 'Inter', sans-serif;
             font-size: 13px;
             line-height: 1.6;
             color: var(--text-secondary);
-            padding-bottom: 18px;
-            margin-bottom: 16px;
-            border-bottom: 1px solid var(--border-subtle);
         }}
 
         /* Spec KV table */
@@ -1928,94 +2020,90 @@ def render_analysis_rail(result: dict, filename: str) -> None:
     counts = result["counts"]
     stem = filename.rsplit(".", 1)[0] if "." in filename else filename
     summary_text = html.escape(summarize_scene(pcts))
+    flag = get_investigation_flag(pcts[1])
 
     ledger_rows_html = []
     for meta, pct, px in zip(CLASS_META, pcts, counts):
         ledger_rows_html.append(
-            f"""
-            <div class="sylva-ledger-row">
-              <div class="sylva-ledger-top">
-                <span class="sylva-ledger-name">
-                  <span class="sylva-swatch" style="background:{meta['hex']};"></span>
-                  {meta['name']}
-                </span>
-                <span class="sylva-ledger-pct">{pct:.2f}%</span>
-              </div>
-              <div class="sylva-ledger-sub">
-                <span class="sylva-ledger-desc">{meta['detail']}</span>
-                <span class="sylva-ledger-px">{px:,} px</span>
-              </div>
-              <div class="sylva-rule-track">
-                <div class="sylva-rule-fill" style="width:{max(pct, 0.0):.2f}%;background:{meta['hex']};"></div>
-              </div>
-            </div>
-            """
+            '<div class="sylva-ledger-row">'
+            '<div class="sylva-ledger-top">'
+            f'<span class="sylva-ledger-name"><span class="sylva-swatch" style="background:{meta["hex"]};"></span>{meta["name"]}</span>'
+            f'<span class="sylva-ledger-pct">{pct:.2f}%</span>'
+            '</div>'
+            '<div class="sylva-ledger-sub">'
+            f'<span class="sylva-ledger-desc">{meta["detail"]}</span>'
+            f'<span class="sylva-ledger-px">{px:,} px</span>'
+            '</div>'
+            '<div class="sylva-rule-track">'
+            f'<div class="sylva-rule-fill" style="width:{max(pct, 0.0):.2f}%;background:{meta["hex"]};"></div>'
+            '</div>'
+            '</div>'
         )
 
-    st.markdown(
-        f"""
-        <div class="sylva-rail-anchor"></div>
-        <aside class="sylva-rail">
-          <div class="sylva-section-label">Land-Cover Composition</div>
-
-          <div class="sylva-primary-metrics">
-            <div>
-              <div class="sylva-metric-tag">
-                <span class="sylva-swatch" style="background:#c7543e;"></span>
-                Deforestation
-              </div>
-              <div class="sylva-metric-hero">{pcts[1]:.1f}<span class="pct">%</span></div>
-            </div>
-            <div>
-              <div class="sylva-metric-tag">
-                <span class="sylva-swatch" style="background:#3b8c61;"></span>
-                Forest Cover
-              </div>
-              <div class="sylva-metric-hero">{pcts[0]:.1f}<span class="pct">%</span></div>
-            </div>
-          </div>
-
-          <div class="sylva-bar-track" aria-label="Land-cover proportion bar">
-            <div class="sylva-bar-seg" style="width:{pcts[0]:.3f}%;background:#3b8c61;"></div>
-            <div class="sylva-bar-seg" style="width:{pcts[1]:.3f}%;background:#c7543e;"></div>
-            <div class="sylva-bar-seg" style="width:{pcts[2]:.3f}%;background:#5e7491;"></div>
-          </div>
-
-          <div class="sylva-ledger">
-            {''.join(ledger_rows_html)}
-          </div>
-
-          <div class="sylva-summary">{summary_text}</div>
-
-          <div class="sylva-section-label">Scene & Model Metadata</div>
-          <div class="sylva-kv">
-            <div class="sylva-kv-row">
-              <span class="sylva-kv-k">Source Size</span>
-              <span class="sylva-kv-v">{result['orig_width']} × {result['orig_height']} px</span>
-            </div>
-            <div class="sylva-kv-row">
-              <span class="sylva-kv-k">Inference Tile</span>
-              <span class="sylva-kv-v">512 × 512 px RGB</span>
-            </div>
-            <div class="sylva-kv-row">
-              <span class="sylva-kv-k">Architecture</span>
-              <span class="sylva-kv-v">U-Net · 7 levels</span>
-            </div>
-            <div class="sylva-kv-row">
-              <span class="sylva-kv-k">Checkpoint</span>
-              <span class="sylva-kv-v">U6_E_1201</span>
-            </div>
-            <div class="sylva-kv-row">
-              <span class="sylva-kv-k">Mean Softmax</span>
-              <span class="sylva-kv-v">{result['mean_confidence']:.1f}%</span>
-            </div>
-          </div>
-
-          <div class="sylva-export-label">Export Artifacts</div>
-        </aside>
-        """,
-        unsafe_allow_html=True,
+    rail_html = (
+        '<div class="sylva-rail-anchor"></div>'
+        '<aside class="sylva-rail">'
+        '<div class="sylva-section-label">Land-Cover Composition</div>'
+        '<div class="sylva-primary-metrics">'
+        '<div>'
+        '<div class="sylva-metric-tag">'
+        '<span class="sylva-swatch" style="background:#c7543e;"></span>'
+        'Deforestation'
+        '</div>'
+        f'<div class="sylva-metric-hero">{pcts[1]:.1f}<span class="pct">%</span></div>'
+        '</div>'
+        '<div>'
+        '<div class="sylva-metric-tag">'
+        '<span class="sylva-swatch" style="background:#3b8c61;"></span>'
+        'Forest Cover'
+        '</div>'
+        f'<div class="sylva-metric-hero">{pcts[0]:.1f}<span class="pct">%</span></div>'
+        '</div>'
+        '</div>'
+        '<div class="sylva-bar-track" aria-label="Land-cover proportion bar">'
+        f'<div class="sylva-bar-seg" style="width:{pcts[0]:.3f}%;background:#3b8c61;"></div>'
+        f'<div class="sylva-bar-seg" style="width:{pcts[1]:.3f}%;background:#c7543e;"></div>'
+        f'<div class="sylva-bar-seg" style="width:{pcts[2]:.3f}%;background:#5e7491;"></div>'
+        '</div>'
+        f'<div class="sylva-ledger">{"".join(ledger_rows_html)}</div>'
+        '<div class="sylva-insights" aria-label="Forest Monitoring Insights">'
+        '<div class="sylva-section-label">Forest Monitoring Insights</div>'
+        '<div class="sylva-flag-row">'
+        '<span class="sylva-kv-k">Investigation Flag</span>'
+        '<span class="sylva-flag-badge" '
+        f'style="color:{flag["fg"]};background:{flag["bg"]};border-color:{flag["border"]};">'
+        f'<span class="sylva-swatch" style="width:6px;height:6px;border-radius:50%;background:{flag["dot"]};"></span>'
+        f'{flag["label"]}'
+        '</span>'
+        '</div>'
+        '<div class="sylva-insights-grid">'
+        '<div>'
+        '<div class="sylva-insights-stat-k">Forest Cover</div>'
+        f'<div class="sylva-insights-stat-v">{pcts[0]:.2f}%</div>'
+        '</div>'
+        '<div>'
+        '<div class="sylva-insights-stat-k">Detected Deforestation</div>'
+        f'<div class="sylva-insights-stat-v">{pcts[1]:.2f}%</div>'
+        '</div>'
+        '</div>'
+        f'<div class="sylva-summary">{summary_text}</div>'
+        '<div class="sylva-insights-note">'
+        f'Threshold rule: <span class="sylva-insights-rule">{html.escape(flag["rule"])}</span>. '
+        'Based only on current predicted pixel proportions — an indication for review, not a future-risk prediction.'
+        '</div>'
+        '</div>'
+        '<div class="sylva-section-label">Scene & Model Metadata</div>'
+        '<div class="sylva-kv">'
+        f'<div class="sylva-kv-row"><span class="sylva-kv-k">Source Size</span><span class="sylva-kv-v">{result["orig_width"]} × {result["orig_height"]} px</span></div>'
+        '<div class="sylva-kv-row"><span class="sylva-kv-k">Inference Tile</span><span class="sylva-kv-v">512 × 512 px RGB</span></div>'
+        '<div class="sylva-kv-row"><span class="sylva-kv-k">Architecture</span><span class="sylva-kv-v">U-Net · 7 levels</span></div>'
+        '<div class="sylva-kv-row"><span class="sylva-kv-k">Checkpoint</span><span class="sylva-kv-v">U6_E_1201</span></div>'
+        f'<div class="sylva-kv-row"><span class="sylva-kv-k">Mean Softmax</span><span class="sylva-kv-v">{result["mean_confidence"]:.1f}%</span></div>'
+        '</div>'
+        '<div class="sylva-export-label">Export Artifacts</div>'
+        '</aside>'
     )
+    st.html(rail_html)
 
     st.download_button(
         label="Download Composite Overlay (.png)",
